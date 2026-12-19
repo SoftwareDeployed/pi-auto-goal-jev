@@ -5,6 +5,8 @@
  */
 
 /** 工具调用参数摘要的字符上限，避免 edit/write 全文挤占判定上下文。 */
+import type { PauseRule } from "./config.ts";
+
 const TOOL_ARGUMENT_CHARS = 160;
 /** 工具轨迹单行前缀，保持判定提示词里的人类可读性。 */
 const TOOL_TRACE_PREFIX = "- ";
@@ -19,6 +21,7 @@ const USER_ANSWER_TOOL_NAMES: ReadonlySet<string> = new Set(["ask_user_question"
 
 /** 会话条目中与本次提取相关的最小结构。 */
 type EntryLike = {
+  customType?: unknown;
   type?: unknown;
   message?: {
     role?: unknown;
@@ -26,6 +29,7 @@ type EntryLike = {
     stopReason?: unknown;
     /** 工具结果条目上的工具名，用来识别提问类工具。 */
     toolName?: unknown;
+    isError?: unknown;
   };
 };
 
@@ -37,6 +41,7 @@ type ToolCallLike = { type?: unknown; name?: unknown; arguments?: unknown };
 
 /** 提取本轮快照时可调参数。 */
 export interface TurnSnapshotOptions {
+  pauseRules?: readonly PauseRule[];
   /** 用户请求截断长度。 */
   maxUserRequestChars: number;
   /** agent 最后输出截断长度。 */
@@ -51,6 +56,7 @@ export interface TurnSnapshotOptions {
 
 /** 判定模型需要的本轮上下文。 */
 export interface TurnSnapshot {
+  pauseLabel?: string;
   /** 用户本轮的原始请求（已截断）。 */
   userRequest: string;
   /**
@@ -198,6 +204,39 @@ function findFinalAssistantOutput(entries: readonly EntryLike[], fromIndex: numb
 }
 
 /** 收集下标之后的工具调用摘要行，只保留最后 N 条。 */
+// Inspect session events, not the optional model trace. Bare event rules only
+// match at the last tool boundary. A final-text condition can corroborate an
+// earlier event in the same user request, even after an automatic retry.
+function findPause(
+  entries: readonly EntryLike[], userIndex: number, rules: readonly PauseRule[], output: string,
+): string | undefined {
+  if (!rules.length || readLastAssistantStopReason(entries) !== "stop") return;
+  const final = output.toLowerCase();
+  let pastBoundary = false;
+  let seenFinal = false;
+  for (let i = entries.length - 1; i > userIndex; i--) {
+    const entry = entries[i];
+    if (isMessageEntry(entry, "assistant")) {
+      if (seenFinal && entry.message?.stopReason !== "toolUse") pastBoundary = true;
+      seenFinal = true;
+      continue;
+    }
+    const tool = isMessageEntry(entry, TOOL_RESULT_ROLE);
+    const custom = entry.type === "custom_message" && typeof entry.customType === "string";
+    if (!tool && !custom) continue;
+    const name = entry.message?.toolName;
+    for (const rule of rules) {
+      if (rule.finalIncludesAny) {
+        if (!rule.finalIncludesAny.some(text => final.includes(text.toLowerCase()))) continue;
+      } else if (pastBoundary) continue;
+      if (custom && rule.customTypes?.includes(String(entry.customType))) return rule.label;
+      if (!tool || entry.message?.isError !== false || typeof name !== "string" || !rule.tools?.includes(name)) continue;
+      if (!rule.resultIncludes || getTextContent(entry.message.content).includes(rule.resultIncludes)) return rule.label;
+    }
+    if (tool) pastBoundary = true;
+  }
+}
+
 function collectToolTrace(entries: readonly EntryLike[], fromIndex: number, limit: number): string[] {
   if (limit <= 0) return [];
   const lines: string[] = [];
@@ -233,6 +272,7 @@ export function collectTurnSnapshot(
   );
 
   return {
+    pauseLabel: findPause(entries, lastUserIndex, options.pauseRules ?? [], finalOutput),
     userRequest,
     userAnswers: collectUserAnswers(entries, lastUserIndex, options.maxUserAnswerChars),
     finalOutput,

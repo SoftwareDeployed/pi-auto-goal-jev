@@ -88,6 +88,7 @@ export function buildVerdictNotice(outcome: StopOutcome, sentMessage?: string): 
         confidence: formatConfidence(outcome.confidence),
       }), [i18n.t("detailReason", { reason: oneLine(outcome.reason) })]);
     case "skipped":
+      if (outcome.code === "pause") return notice("dim", i18n.t("statusPause", { label: outcome.label ?? "" }), []);
       return outcome.code === STOP_SKIP_BUDGET
         ? notice("dim", i18n.t("statusBudget", { budget: outcome.budget }), [
           i18n.t("detailBudget", { budget: outcome.budget }),

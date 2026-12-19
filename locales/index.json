@@ -279,6 +279,14 @@
     "zh-CN": "⚖️ 判定失败",
     "en-US": "⚖️ judge failed"
   },
+  "statusPause": {
+    "zh-CN": "⚖️ 跳过判定 · {label}",
+    "en-US": "⚖️ judgement skipped · {label}"
+  },
+  "interactivePauseRule": {
+    "zh-CN": "交互流程按用户要求的步幅判定。完成用户要求的当前一步、等待必要的外部决定或尊重用户明确拒绝的操作，可以停止。不要要求重做被拒绝的操作。普通多步任务中未完成的独立工作仍须继续。",
+    "en-US": "Judge the requested unit of work. In a user-paced interaction, completing the requested step is enough. Respect a required external decision or an explicit rejection; do not insist on retrying rejected work. This does not excuse unrelated unfinished tasks or unsolicited confirmation requests."
+  },
   "statusCanceled": {
     "zh-CN": "⚖️ 已打断 · 未判定",
     "en-US": "⚖️ interrupted · not judged"

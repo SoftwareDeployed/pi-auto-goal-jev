@@ -5,6 +5,7 @@
   "confidenceThreshold": 0.6,
   "timeoutSeconds": 30,
   "includeToolTrace": false,
+  "pauseRules": [],
   "maxUserRequestChars": 2000,
   "maxFinalOutputChars": 4000,
   "maxToolTraceEntries": 20,

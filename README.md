@@ -48,6 +48,7 @@ File: `<pi-agent-dir>/extensions/pi-auto-goal/config.json`; respects `PI_CODING_
   "confidenceThreshold": 0.6,
   "timeoutSeconds": 30,
   "includeToolTrace": false,
+  "pauseRules": [],
   "maxUserRequestChars": 2000,
   "maxFinalOutputChars": 4000,
   "maxToolTraceEntries": 20,
@@ -69,6 +70,7 @@ This fork also accepts a **Pi decision model** as `model`, for example `typesafe
 | `maxAutoContinues` | `2` | Interventions per user request; `0` means unlimited. |
 | `confidenceThreshold` | `0.6` | Minimum confidence required to intervene. |
 | `timeoutSeconds` | `30` | Judge request timeout; a timeout is reported, not treated as a stop. |
+| `pauseRules` | `[]` | Optional event-based stopping points (see below). |
 | `includeToolTrace` | `false` | Send this round's tool-call trace to the judge. Off by default: verdicts should come from the user request and the agent's final output. |
 | `maxUserRequestChars` | `2000` | Truncation limit for the user request. |
 | `maxFinalOutputChars` | `4000` | Truncation limit for the agent's final output. |
@@ -125,6 +127,27 @@ The judge only needs one JSON verdict, but reasoning models spend output budget 
 - `/config:auto-goal` — opens the TUI settings panel (aliases: `/auto-goal`, `/pi-auto-goal-config`); it is a settings list with the field name on the left and the current value on the right, a description under the selected row, and one change applied per Enter: judgement, judge model, continue limit, confidence threshold, judge output limit, and the verdict notice. Use `status` for the full field list.
 - `/config:auto-goal enable|disable|status|reset` — non-interactive variants; `status` prints the effective configuration and the interventions used in this session.
 - `/config:auto-goal model` prints the current judge model; `/config:auto-goal model provider/modelId` sets it; `/config:auto-goal model default` switches back to the current session model.
+
+### Configurable pause points
+
+Add `pauseRules` to your config, then run `/reload`. No rules are enabled by default.
+
+```json
+{
+  "pauseRules": [
+    {"label":"Guided step","tools":["start_walkthrough","navigate_walkthrough"],"customTypes":["pi-ide.walkthrough-note"]},
+    {"label":"Awaiting review","tools":["edit","write"],"resultIncludes":"is pending IDE review.","finalIncludesAny":["pending review","pending IDE review","pending your approval"]},
+    {"label":"Decision respected","tools":["submit_proposal"],"resultIncludes":"submitted","finalIncludesAny":["was rejected","you declined"]}
+  ]
+}
+```
+
+The first matching rule at an event skips the judge and nudge, shows its label and consumes no continuation budget. Only normal stops qualify. Forced decisions and budget checks take precedence. These checks use local session entries even when tool traces are disabled.
+
+- Use exact successful tool names (`tools`) or exact extension message types (`customTypes`), or both as alternatives. An unqualified rule matches the most recent tool result or a custom message after it, not earlier assistant turns.
+- `resultIncludes` requires a case-sensitive literal in a successful tool result (tools-only rules). Avoid matching general-purpose tools without a specific result filter.
+- `finalIncludesAny` additionally requires a case-insensitive literal in the final answer. This allows matching an earlier event since the latest real user request, including across automatic continuations. A new user request always resets the scope. Text alone cannot trigger a pause. Use specific phrases: these are heuristics, not live approval state.
+- Omit a rule to disable it. If no rule matches, ordinary judgement applies.
 
 ## Development
 

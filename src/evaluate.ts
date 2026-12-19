@@ -65,7 +65,7 @@ export const STOP_SKIP_BUDGET = "budget" as const;
 export const STOP_SKIP_CANCELED = "canceled" as const;
 
 /** 跳过判定的原因码；调用方据此决定提示文案。 */
-export type StopSkipCode = typeof STOP_SKIP_BUDGET | typeof STOP_SKIP_CANCELED;
+export type StopSkipCode = typeof STOP_SKIP_BUDGET | typeof STOP_SKIP_CANCELED | "pause";
 
 /** 一次判定的结果。 */
 export type StopOutcome =
@@ -79,7 +79,7 @@ export type StopOutcome =
     budget: string;
   }
   | { kind: "stop"; reason: string; confidence: number }
-  | { kind: "skipped"; code: StopSkipCode; used: number; limit: number; budget: string }
+  | { kind: "skipped"; code: StopSkipCode; label?: string; used: number; limit: number; budget: string }
   | { kind: "failed"; error: string };
 
 /** 判定所需的全部输入。 */
@@ -169,6 +169,13 @@ export async function evaluateStop({
       kind: "stop",
       reason: i18n.t("forcedDecisionStopReason"),
       confidence: 1,
+    };
+  }
+
+  if (snapshot.pauseLabel) {
+    return {
+      kind: "skipped", code: "pause", label: snapshot.pauseLabel,
+      used, limit: config.maxAutoContinues, budget: formatBudget(config.maxAutoContinues, used),
     };
   }
 

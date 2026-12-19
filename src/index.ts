@@ -358,6 +358,7 @@ function registerStopJudgement(pi: ExtensionAPI, runtime: AutoGoalRuntime): void
       maxToolTraceEntries: runtime.config.maxToolTraceEntries,
       maxUserAnswerChars: runtime.config.maxUserAnswerChars,
       includeToolTrace: runtime.config.includeToolTrace,
+      pauseRules: runtime.config.pauseRules,
     });
     if (!snapshot?.userRequest) return;
 

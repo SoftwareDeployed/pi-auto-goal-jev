@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.0-jev.3](https://github.com/SoftwareDeployed/pi-auto-goal-jev) (2026-12-19)
+
+- Add optional event-based `pauseRules` with labeled notices. Matching interaction boundaries skip judgment without spending the continuation budget.
+- Clarify user-paced tasks, required external decisions and rejected work in the judge prompt.
+
 ## [0.7.0-jev.2](https://github.com/SoftwareDeployed/pi-auto-goal-jev) (2026-11-26)
 
 ### Bug Fixes

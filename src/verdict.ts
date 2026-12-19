@@ -68,7 +68,7 @@ export type StopVerdictRequester = (request: JudgeRequest) => Promise<StopVerdic
 
 /** 构造判定系统提示词。 */
 export function buildJudgeSystemPrompt(): string {
-  return i18n.t("judgeSystemPrompt");
+  return i18n.t("judgeSystemPrompt") + "\n\n" + i18n.t("interactivePauseRule");
 }
 
 /** 把工具轨迹渲染成提示词文本块；未收集时说明原因，收集到空时说明本轮无调用。 */

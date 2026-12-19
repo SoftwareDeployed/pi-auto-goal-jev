@@ -12,7 +12,45 @@ const FILE_NOT_FOUND_CODE = "ENOENT";
 export type ForcedDecision = "auto" | "continue" | "stop";
 
 /** pi-auto-goal 配置；字段含义见 config.example.json 与 SKILL.md。 */
+export interface PauseRule {
+  label: string;
+  tools?: string[];
+  customTypes?: string[];
+  resultIncludes?: string;
+  finalIncludesAny?: string[];
+}
+
+function parsePauseRules(value: unknown): PauseRule[] {
+  if (!Array.isArray(value)) throw new Error("pauseRules must be an array");
+  return value.map((raw, index) => {
+    const field = "pauseRules[" + index + "]";
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(field + " must be an object");
+    for (const key of Object.keys(raw)) {
+      if (!["label", "tools", "customTypes", "resultIncludes", "finalIncludesAny"].includes(key)) {
+        throw new Error(field + " unknown field: " + key);
+      }
+    }
+    if (typeof raw.label !== "string" || !raw.label.trim() || /[\r\n]/.test(raw.label)) {
+      throw new Error(field + " needs a single-line label");
+    }
+    for (const key of ["tools", "customTypes", "finalIncludesAny"]) {
+      const list = raw[key];
+      if (list !== undefined && (!Array.isArray(list) || !list.length ||
+          list.some((s: unknown) => typeof s !== "string" || !s.trim()))) {
+        throw new Error(field + "." + key + " must contain non-empty strings");
+      }
+    }
+    if (!raw.tools && !raw.customTypes) throw new Error(field + " needs tools or customTypes");
+    if (raw.resultIncludes !== undefined &&
+        (!raw.tools || raw.customTypes || typeof raw.resultIncludes !== "string" || !raw.resultIncludes.trim())) {
+      throw new Error(field + ".resultIncludes requires a nonempty string and a tools-only rule");
+    }
+    return raw;
+  });
+}
+
 export interface AutoGoalConfig {
+  pauseRules: PauseRule[];
   /** 是否启用提前停止判定。 */
   enabled: boolean;
   /** 判定模型 "provider/modelId"；空字符串表示复用当前会话模型。 */
@@ -87,6 +125,7 @@ const TIMEOUT_SECONDS_MAX = 600;
 
 /** 默认配置；未写配置文件时全部字段取这里的值。 */
 export const DEFAULT_AUTO_GOAL_CONFIG: AutoGoalConfig = {
+  pauseRules: [],
   enabled: true,
   model: "",
   maxAutoContinues: DEFAULT_MAX_AUTO_CONTINUES,
@@ -120,6 +159,7 @@ const BOUNDED_INTEGER_FIELDS: ReadonlyArray<{
 const STRING_FIELDS = ["model", "continueMessageTemplate"] as const;
 /** 全部合法字段名；出现其它键即视为配置错误。 */
 const KNOWN_FIELDS = new Set([
+  "pauseRules",
   ...BOOLEAN_FIELDS,
   ...POSITIVE_INTEGER_FIELDS,
   ...NON_NEGATIVE_INTEGER_FIELDS,
@@ -202,6 +242,7 @@ export function parseConfig(value: unknown): AutoGoalConfig {
   }
 
   const config: AutoGoalConfig = { ...DEFAULT_AUTO_GOAL_CONFIG };
+  if (raw.pauseRules !== undefined) config.pauseRules = parsePauseRules(raw.pauseRules);
   for (const key of BOOLEAN_FIELDS) {
     const booleanValue = raw[key];
     if (booleanValue === undefined) continue;
